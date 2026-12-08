@@ -125,23 +125,50 @@ initBookingForm();
 function addAction(){const link=document.createElement('a');link.className='pill';link.textContent='Записаться →';link.href='#booking';link.onclick=()=>modal.close();content.append(link)}
 const servicePhotos = [
   [
-    ['portrait-1.jpg','Дневной макияж'],
+    ['makeup-pearl-dec.webp','Вечерний макияж с жемчужным акцентом'],
     ['portrait-2.jpg','Вечерний макияж'],
-    ['portrait-3.jpg','Свадебный макияж'],
+    ['makeup-color-dec.webp','Макияж с цветными графичными стрелками'],
+    ['portrait-1.jpg','Дневной макияж'],
     ['look-pearl.jpg','Макияж со стрелками и жемчужным акцентом'],
     ['work-1208.jpg','Макияж с кристаллами'],
     ['makeup-violet.jpg','Цветная графика'],
+    ['portrait-3.jpg','Свадебный макияж'],
     ['work-6174.jpg','Макияж с неоновыми стрелками']
   ],
   [
-    ['hair-low-bun.jpg','Низкий пучок'],
-    ['hair-waves.jpg','Объёмные локоны'],
-    ['hair-high-bun.jpg','Высокий пучок'],
-    ['hair-french-twist.jpg','Объёмная ракушка'],
-    ['work-6066.jpg','Укладка с розовыми бантами']
+    ['hair-high-dec.webp','Высокий пучок'],
+    ['hair-curls-dec.webp','Объёмные локоны'],
+    ['hair-low-dec.webp','Низкий пучок'],
+    ['work-6066.jpg','Укладка с розовыми бантами'],
+    ['hair-twist-dec.webp','Собранная причёска с объёмным плетением']
   ],
   []
 ];
+function addCourseProgram() {
+  const program = document.createElement('section');
+  program.className = 'course-program';
+  program.setAttribute('aria-labelledby','course-name');
+  const format = document.createElement('p');
+  format.className = 'course-format';
+  format.textContent = 'Индивидуально · 1 занятие · 3 часа';
+  const name = document.createElement('h3');
+  name.id = 'course-name';
+  name.textContent = 'Сам себе визажист';
+  const steps = document.createElement('ol');
+  for (const step of [
+    'Уход за кожей и подготовка к макияжу',
+    'Дневной макияж',
+    'Как превратить дневной макияж в вечерний',
+    'Разбор вашей косметички',
+    'Подбор косметики и кистей'
+  ]) {
+    const item = document.createElement('li');
+    item.textContent = step;
+    steps.append(item);
+  }
+  program.append(format,name,steps);
+  content.append(program);
+}
 function addServiceGallery(name, items) {
   const gallery=document.createElement('section');
   gallery.className='service-gallery';
@@ -180,8 +207,11 @@ document.querySelectorAll('[data-service]').forEach(button=>button.onclick=()=>{
   const index=Number(button.dataset.service),[name,,desc]=services[index], photos=servicePhotos[index];
   panel(name);
   modal.classList.toggle('has-service-gallery',photos.length>0);
-  const p=document.createElement('p');p.textContent=desc;content.append(p);
-  if(photos.length)addServiceGallery(name,photos);
+  if (index === 2) addCourseProgram();
+  else {
+    const p=document.createElement('p');p.textContent=desc;content.append(p);
+    if(photos.length)addServiceGallery(name,photos);
+  }
   addAction();
 });
 document.querySelectorAll('[data-look]').forEach(el=>el.onclick=()=>{const img=el.querySelector('img').cloneNode();panel(img.alt);img.loading='eager';content.append(img);addAction(img.alt)});
