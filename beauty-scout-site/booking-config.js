@@ -1,1 +1,1 @@
-window.BEAUTY_SCOUT_BOOKING = { enabled: false };
+window.BEAUTY_SCOUT_BOOKING = { enabled: true, endpoint: "https://functions.yandexcloud.net/d4ep8onmo9avhifs5t55", privacyUrl: "/privacy.html", consentUrl: "/booking-consent.html", consentVersion: "beauty-scout-2026-12-08" };
