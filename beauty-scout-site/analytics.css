@@ -1,0 +1,7 @@
+.analytics-choice[hidden] { display:none; }
+.analytics-choice { position:fixed; z-index:120; right:16px; bottom:16px; width:min(366px,calc(100% - 32px)); padding:12px 14px; color:#f8eef8; background:#30233a; border:1px solid #8f7395; border-radius:9px; box-shadow:0 8px 28px #20142566; font-size:13px; }
+.analytics-choice p { margin:0 0 7px; }
+.analytics-choice a,.analytics-options { text-decoration:underline; color:inherit; }
+.analytics-choice button { padding:5px 8px; margin-right:5px; color:inherit; border-radius:4px; }
+.analytics-choice [data-analytics-yes] { background:#f2e8f2; color:#2f2238; }
+.analytics-options { margin-top:8px; padding:4px 0; font-size:12px; }

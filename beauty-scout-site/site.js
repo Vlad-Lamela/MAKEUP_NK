@@ -116,6 +116,7 @@ function initBookingForm(){
       const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
         body:JSON.stringify({channel:choice,contact:raw,comment:note.value.trim(),consent:true,consentVersion:config.consentVersion,website:''}),signal:AbortSignal.timeout(12000)});
       if(!result.ok || (await result.json()).ok!==true)throw Error('submission_failed');
+      window.bsGoal?.('booking_success');
       form.reset();syncContact(true);state.textContent='Заявка отправлена. Алиса ответит выбранным способом, чтобы подтвердить запись.';
     }catch{state.textContent='Не удалось отправить заявку. Попробуйте ещё раз или напишите Алисе в мессенджере.';}
     finally{send.disabled=false;}
@@ -189,7 +190,7 @@ function addServiceGallery(name, items) {
     photo.src='assets/'+file;
     photo.alt=label;caption.textContent=label;count.textContent=(index+1)+' / '+items.length;
   }
-  function step(delta) {index=(index+delta+items.length)%items.length;draw();}
+  function step(delta) {index=(index+delta+items.length)%items.length;draw();window.bsGoal?.('gallery_step');}
   prev.onclick=()=>step(-1);next.onclick=()=>step(1);
   gallery.addEventListener('keydown',e=>{
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1);}
@@ -206,6 +207,7 @@ function addServiceGallery(name, items) {
 document.querySelectorAll('[data-service]').forEach(button=>button.onclick=()=>{
   const index=Number(button.dataset.service),[name,,desc]=services[index], photos=servicePhotos[index];
   panel(name);
+  window.bsGoal?.(['service_makeup','service_hair','service_course'][index]);
   modal.classList.toggle('has-service-gallery',photos.length>0);
   if (index === 2) addCourseProgram();
   else {
@@ -214,7 +216,7 @@ document.querySelectorAll('[data-service]').forEach(button=>button.onclick=()=>{
   }
   addAction();
 });
-document.querySelectorAll('[data-look]').forEach(el=>el.onclick=()=>{const img=el.querySelector('img').cloneNode();panel(img.alt);img.loading='eager';content.append(img);addAction(img.alt)});
+document.querySelectorAll('[data-look]').forEach(el=>el.onclick=()=>{const img=el.querySelector('img').cloneNode();panel(img.alt);window.bsGoal?.('photo_open');img.loading='eager';content.append(img);addAction(img.alt)});
 modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()});
 
 document.querySelector('[data-about]').addEventListener('click', () => {
@@ -293,6 +295,7 @@ function changeSlide(step, offset = 0) {
 }
 
 function manualSlide(step) {
+  window.bsGoal?.('gallery_step');
   playing = false;
   changeSlide(step);
 }
@@ -360,6 +363,7 @@ function finishDrag(cancelled, touch) {
   releaseDrag();
   if (commit || neighbor) suppressClickUntil = performance.now() + 350;
   if (commit) {
+    window.bsGoal?.('gallery_step');
     playing = false;
     changeSlide(dx < 0 ? 1 : -1, offset);
   } else {
