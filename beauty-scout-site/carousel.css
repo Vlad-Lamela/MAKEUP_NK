@@ -120,3 +120,9 @@
   color:#77517f;
   font-weight:700;
 }
+
+
+/* Keep the first portrait’s hairline and face in the desktop frame. */
+@media (min-width:701px) {
+  .orbit .slide[data-look="7"] img { object-position:50% 0%; transform:none; }
+}
