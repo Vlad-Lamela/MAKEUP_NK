@@ -48,6 +48,8 @@
   background:#2a1933; opacity:var(--shade);
 }
 .orbit .slide img { transform:scale(1.13); transform-origin:var(--mobile-origin); }
+/* Show the whole hairstyle inside the existing card, without its portrait zoom. */
+.orbit .slide[data-frame="full"] img { object-fit:contain; object-position:50% 50%; transform:none; }
 .orbit .slide-controls { position:relative; inset:auto; justify-content:center; gap:9px; opacity:1; margin:6px 0 12px; }
 .slide-dots { display:none; }
 @media (max-width:700px) {
