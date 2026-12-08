@@ -1,0 +1,75 @@
+@property --phase { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+.orbit {
+  overflow: clip;
+  border-radius: 0;
+  background: radial-gradient(ellipse at 50% 52%, #1e1429aa 0%, #24182e66 50%, transparent 76%);
+}
+.orbit .slide-photos {
+  container-type: inline-size;
+  isolation: isolate;
+  transition: --phase 1200ms cubic-bezier(.42,0,.35,1);
+  height: clamp(400px, 44vw, 740px);
+  aspect-ratio: auto;
+}
+.orbit .slide {
+  --angle: calc(var(--place) + var(--phase));
+  --depth: calc(1 - cos(var(--angle)));
+  --card-width: 46cqw;
+  --clearance: 4cqw;
+  --spread: 14cqw;
+  --height-step: 2.65cqw;
+  /* Separate the edges before two portraits exchange their stacking order. */
+  --side: sin(var(--angle));
+  --sweep: calc(var(--side) / hypot(var(--side), .2));
+  --radius: calc(var(--card-width) * var(--scale) / 2 + var(--clearance) + var(--spread) * var(--depth));
+  --x: calc(var(--sweep) * var(--radius));
+  --lift: calc(-1 * var(--depth) * var(--height-step));
+  --foreground: max(0, 1 - var(--depth) * 2);
+  --scale: calc(.77 - var(--depth) * .16 + .36 * var(--foreground) * var(--foreground));
+  --shade: calc(var(--depth) * .14);
+  z-index: calc(100010 + 100000 * cos(var(--angle)));
+  inset: 11% auto auto 50%;
+  width: var(--card-width);
+  height: 78.5%;
+  padding: 0;
+  opacity: 1;
+  pointer-events: auto;
+  overflow: hidden;
+  border: 1px solid #ab89ac80;
+  border-radius: 9px;
+  background: #322237;
+  box-shadow: 0 8px 22px #180c2259;
+  transform-origin: center top;
+  transform: translateX(-50%) translate(var(--x), var(--lift)) scale(var(--scale));
+
+}
+.orbit .slide::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:#2a1933; opacity:var(--shade);
+}
+.orbit .slide img { transform:scale(1.13); transform-origin:var(--mobile-origin); }
+.orbit .slide-controls { position:relative; inset:auto; justify-content:center; gap:9px; opacity:1; margin:6px 0 12px; }
+.slide-dots { display:none; }
+@media (max-width:700px) {
+  .orbit { background:none; }
+  .orbit .slide-photos { height:auto; aspect-ratio:4/5; overflow:hidden; border-radius:8px; transition:none; }
+  .orbit .slide {
+    inset:0; width:100%; height:100%; transform:none; visibility:hidden;
+    border:0; border-radius:0; box-shadow:none; z-index:0; transition:none;
+  }
+  .orbit .slide.is-current { visibility:visible; z-index:1; }
+  .orbit .slide::after { content:none; }
+  .orbit .slide-controls { min-height:44px; margin:3px 0 0; }
+  .orbit .slide-prev, .orbit .slide-next { display:none; }
+  .slide-dots { display:flex; align-items:center; }
+  .orbit .slide-dots button {
+    width:30px; height:44px; padding:0; border:0; border-radius:0; background:transparent;
+  }
+  .slide-dots button::before {
+    content:''; width:7px; height:7px; border-radius:50%; background:#a58fac;
+  }
+  .slide-dots button[aria-pressed="true"]::before { background:#faf0fa; width:10px; height:10px; }
+  .orbit .slide-play { position:absolute; right:0; background:none; border:0; color:#ead9ec; font-size:16px; }
+}
+@media (prefers-reduced-motion:reduce) { .orbit .slide-photos { transition:none; } }
+
