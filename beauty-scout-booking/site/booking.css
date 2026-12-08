@@ -1,0 +1,55 @@
+
+.servicegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hero .kicker{margin-bottom:12px}
+.hero .sub{max-width:35ch}
+.book-alternative{display:inline-flex;align-items:center;margin-top:9px;min-height:44px;text-decoration:underline;text-underline-offset:4px;font-size:12px}
+.actions .pill,header>.outline{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+#contacts{align-items:flex-start;scroll-margin-top:16px}
+#contacts section{display:grid;gap:10px}
+#contacts h2{font-size:clamp(28px,4vw,43px);line-height:1.08}
+#contacts .booking-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+#contacts .booking-links a{min-height:44px;display:inline-grid;place-items:center;line-height:1.25;padding:11px 15px}
+#contacts .booking-links .pill{background:#f4e8ff;color:#2c1e38;border:1px solid #f4e8ff;font-weight:750}
+dialog .channel-primary{border:0;padding:13px 17px;text-align:center;margin-bottom:8px}
+@media(max-width:620px){
+ .servicegrid{grid-template-columns:1fr}
+ .hero .kicker{margin-bottom:7px}
+ .hero .actions{gap:12px;flex-wrap:wrap}
+ .hero .actions .pill{padding-inline:13px;font-size:10px}
+ .hero .book-alternative{margin-top:1px}
+}
+
+.actions .portfolio{display:inline-flex;min-height:44px;align-items:center;justify-content:center;text-align:center;padding:8px 13px;border:1px solid #4a345a96;border-radius:40px;gap:7px;line-height:1.18}
+.actions .portfolio span{border:0;width:auto;height:auto;font:16px Arial}
+
+.booking-section{display:grid;grid-template-columns:1fr minmax(0,1.2fr);gap:clamp(20px,5vw,64px);align-items:start;scroll-margin-top:16px;padding-block:clamp(24px,6vw,64px)}
+.booking-intro h2{font-size:clamp(32px,5vw,52px);line-height:1; margin:9px 0 12px}
+.booking-intro p:not(.kicker){line-height:1.6;max-width:33ch}
+.booking-form{min-width:0;display:grid;gap:9px;padding:clamp(16px,4vw,28px);background:#f8f0fb;color:#30203e;border-radius:20px}
+.booking-form label{font-size:14px;font-weight:750}
+.booking-form label small{font-weight:500}
+.booking-form input:not([type=checkbox]),.booking-form select,.booking-form textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;background:#fff;color:#2c1e38;border:1px solid #aa94b2;border-radius:9px;padding:10px 12px;min-height:48px}
+.booking-form textarea{resize:vertical}
+.booking-form .booking-consent{display:flex;align-items:flex-start;gap:7px;font-weight:500;font-size:13px}
+.booking-consent a{text-decoration:underline;text-underline-offset:3px}
+.booking-form input:focus,.booking-form select:focus,.booking-form textarea:focus{outline:2px solid #694e84;outline-offset:2px}
+.booking-form .pill{justify-self:start;min-height:44px}
+.booking-form .pill:disabled{opacity:.6;cursor:not-allowed}
+.booking-form-status{font-size:13px;margin:0;line-height:1.5}
+.booking-form-status:empty{display:none}
+@media(max-width:620px){.hero .actions{gap:8px}.actions .portfolio{font-size:9px;padding-inline:10px}.booking-section{grid-template-columns:1fr}}
+
+dialog.has-service-gallery{box-sizing:border-box;width:min(660px,calc(100% - 24px));max-height:min(91dvh,920px);overflow:auto;padding:clamp(16px,4vw,28px)}
+.service-gallery{margin:12px 0 16px}
+.service-gallery figure{margin:0;touch-action:pan-y pinch-zoom}
+.service-gallery figure img{display:block;width:100%;height:clamp(190px,44dvh,440px);object-fit:contain;background:#2f2537;border-radius:10px}
+.service-gallery figcaption{text-align:center;font-size:14px;margin:8px 0 4px;min-height:1.4em}
+.service-gallery-controls{display:flex;align-items:center;justify-content:center;gap:12px;font-variant-numeric:tabular-nums}
+.service-gallery-controls button{border:1px solid #a88bb1;border-radius:50%;background:transparent;min-width:44px;min-height:44px;color:#30203a;font-size:19px;cursor:pointer}
+.service-gallery-controls button:focus-visible{outline:2px solid #694e84;outline-offset:2px}
+
+/* The mobile hero places the label against dark satin; desktop stays unchanged. */
+@media(max-width:620px){
+  .hero .herocopy .kicker{color:#fff6ff;text-shadow:0 1px 4px #291d35,0 0 10px #291d35}
+}
+.booking-form [hidden],.booking-form[hidden]{display:none}
