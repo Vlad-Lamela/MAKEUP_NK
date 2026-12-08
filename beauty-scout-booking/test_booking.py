@@ -1,5 +1,6 @@
 import json
-import smtplib
+from io import BytesIO
+from urllib.error import URLError
 import threading
 import unittest
 from http.client import HTTPConnection
@@ -38,8 +39,8 @@ class BookingTests(unittest.TestCase):
         server.ATTEMPTS.clear()
         self.settings = patch.multiple(
             server, ORIGIN="https://book.example", POLICY="https://book.example/privacy",
-            VERSION="test-1", SMTP_HOST="smtp.example", SMTP_USER="example",
-            SMTP_PASSWORD="test-only", FROM="forms@example.com", TO="bookings@example.com"
+            VERSION="test-1", MAX_TOKEN="test-only", MAX_USER_ID="12345678",
+            BOOKING_ENABLED=True, MAX_CA_PEM=""
         )
         self.settings.start()
         self.addCleanup(self.settings.stop)
@@ -47,7 +48,7 @@ class BookingTests(unittest.TestCase):
                      "consent": True, "consentVersion": "test-1", "website": ""}
 
     def test_preview_cannot_submit(self):
-        with patch.object(server, "TO", ""), patch.object(server, "deliver") as send:
+        with patch.object(server, "BOOKING_ENABLED", False), patch.object(server, "deliver") as send:
             self.assertNotIn(b"/api/booking", self.request("GET", "/booking-config.js")[1])
             self.assertEqual(self.request("POST", "/api/booking", self.lead)[0], 503)
             send.assert_not_called()
@@ -61,7 +62,7 @@ class BookingTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"/api/booking", js)
         self.assertNotIn(b"test-only", js)
-        self.assertNotIn(b"bookings@example.com", js)
+        self.assertNotIn(b"12345678", js)
 
     def test_valid_lead_delivered_once(self):
         with patch.object(server, "deliver") as send:
@@ -91,11 +92,39 @@ class BookingTests(unittest.TestCase):
                              self.lead | {"channel": "max", "contact": "@example"})[0], 400)
             self.assertEqual(send.call_count, 4)
 
-    def test_smtp_failure_is_not_success(self):
-        with patch.object(server, "deliver", side_effect=smtplib.SMTPException()):
+    def test_max_failure_is_not_success(self):
+        with patch.object(server, "deliver", side_effect=URLError("MAX error")):
             status, body = self.request("POST", "/api/booking", self.lead)
             self.assertEqual(status, 502)
             self.assertFalse(json.loads(body)["ok"])
+
+    def test_deliver_notifies_only_alice_and_preserves_selected_channel(self):
+        with patch.object(server, "build_opener") as build:
+            opener = build.return_value
+            response = opener.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.side_effect = BytesIO(b'{"message":{"body":{"mid":"m1"},'
+                                                b'"recipient":{"chat_type":"dialog","user_id":12345678}}}').read
+            lead = self.lead | {"channel": "telegram", "contact": "@example", "user_id": "87654321"}
+            status, body = self.request("POST", "/api/booking", lead)
+            self.assertEqual(status, 200)
+            req = opener.open.call_args.args[0]
+            self.assertEqual(req.full_url, "https://platform-api2.max.ru/messages?"
+                                           "user_id=12345678&disable_link_preview=true")
+            self.assertEqual(req.get_header("Authorization"), "test-only")
+            payload = json.loads(req.data)
+            self.assertIn("Способ связи: Telegram", payload["text"])
+            self.assertIn("@example", payload["text"])
+            self.assertTrue(payload["notify"])
+            self.assertNotIn(b"m1", body)
+
+    def test_max_wrong_recipient_does_not_report_success(self):
+        with patch.object(server, "build_opener") as build:
+            response = build.return_value.open.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = (b'{"message":{"body":{"mid":"m1"},'
+                                          b'"recipient":{"chat_type":"dialog","user_id":87654321}}}')
+            self.assertEqual(self.request("POST", "/api/booking", self.lead)[0], 502)
 
     def test_rate_limit(self):
         with patch.object(server, "deliver") as send:

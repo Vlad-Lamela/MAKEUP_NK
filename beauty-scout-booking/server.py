@@ -3,31 +3,28 @@ import json
 import mimetypes
 import os
 import re
-import smtplib
 import ssl
+import sys
 import threading
 import time
 from datetime import datetime, timezone
-from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent / "site"
 LIMIT = 4096
 ORIGIN = os.environ.get("PUBLIC_ORIGIN", "").rstrip("/")
 POLICY = os.environ.get("POLICY_URL", "")
 VERSION = os.environ.get("CONSENT_VERSION", "")
-SMTP_HOST = os.environ.get("SMTP_HOST", "")
-SMTP_PORT = os.environ.get("SMTP_PORT", "465")
-SMTP_MODE = os.environ.get("SMTP_MODE", "ssl")
-SMTP_USER = os.environ.get("SMTP_USER", "")
-SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
-FROM = os.environ.get("BOOKING_FROM", "")
-TO = os.environ.get("BOOKING_TO", "")
+MAX_MESSAGES = "https://platform-api2.max.ru/messages"
+MAX_TOKEN = os.environ.get("MAX_BOT_TOKEN", "")
+MAX_USER_ID = os.environ.get("MAX_ALICE_USER_ID", "")
+MAX_CA_PEM = os.environ.get("MAX_CA_PEM", "")
+BOOKING_ENABLED = os.environ.get("BOOKING_ENABLED") == "1"
 RATE_LOCK = threading.Lock()
 ATTEMPTS = []
-MAILBOX = re.compile(r"[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+")
 PHONE = re.compile(r"\+?[0-9 ()-]{1,32}")
 HANDLES = {"telegram": re.compile(r"@?[A-Za-z0-9_]{5,32}"),
            "vk": re.compile(r"[A-Za-z0-9_.]{2,64}"),
@@ -46,12 +43,16 @@ def https_url(value, *, origin=False):
         return False
 
 
+def delivery_configured():
+    return bool(re.fullmatch(r"[!-~]{1,512}", MAX_TOKEN)
+                and re.fullmatch(r"[1-9][0-9]{0,18}", MAX_USER_ID)
+                and int(MAX_USER_ID) < 2**63)
+
+
 def configured():
-    return bool(https_url(ORIGIN, origin=True) and https_url(POLICY)
-                and VERSION and len(VERSION) <= 64
-                and SMTP_HOST and SMTP_PORT.isdigit() and 0 < int(SMTP_PORT) < 65536
-                and SMTP_MODE in {"ssl", "starttls"} and SMTP_USER and SMTP_PASSWORD
-                and MAILBOX.fullmatch(FROM) and MAILBOX.fullmatch(TO))
+    return bool(BOOKING_ENABLED and delivery_configured()
+                and https_url(ORIGIN, origin=True) and https_url(POLICY)
+                and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", VERSION))
 
 
 def valid_lead(data):
@@ -80,29 +81,47 @@ def reserve():
         return True
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def send_to_max(text):
+    if not delivery_configured():
+        raise ValueError("MAX delivery is not configured")
+    tls = ssl.create_default_context()
+    if MAX_CA_PEM:
+        tls.load_verify_locations(cadata=MAX_CA_PEM)
+    opener = build_opener(NoRedirect(), HTTPSHandler(context=tls))
+    query = urlencode({"user_id": MAX_USER_ID, "disable_link_preview": "true"})
+    request = Request(
+        f"{MAX_MESSAGES}?{query}", method="POST",
+        data=json.dumps({"text": text, "notify": True}, ensure_ascii=False).encode("utf-8"),
+        headers={"Authorization": MAX_TOKEN, "Content-Type": "application/json",
+                 "Accept": "application/json"},
+    )
+    with opener.open(request, timeout=7) as response:
+        result = json.loads(response.read(65536))
+        if not 200 <= response.status < 300:
+            raise ValueError("MAX did not accept the message")
+    message = result.get("message") if isinstance(result, dict) else None
+    if not isinstance(message, dict):
+        raise ValueError("MAX did not return a message")
+    body, recipient = message.get("body"), message.get("recipient")
+    if (not isinstance(body, dict) or not isinstance(body.get("mid"), str)
+            or not body["mid"] or not isinstance(recipient, dict)
+            or recipient.get("chat_type") != "dialog"
+            or recipient.get("user_id") != int(MAX_USER_ID)):
+        raise ValueError("MAX did not confirm delivery to the selected private chat")
+
+
 def deliver(lead):
-    mail = EmailMessage()
-    mail["From"] = FROM
-    mail["To"] = TO
-    mail["Subject"] = "Beauty Scout: новая заявка на запись"
-    mail.set_content(
+    send_to_max(
+        "Beauty Scout: новая заявка с сайта\n\n"
         f"Способ связи: {CHANNELS[lead['channel']]}\nКонтакт: {lead['contact']}\n"
         f"Комментарий: {lead['comment'] or 'Не указан'}\n\n"
-        f"Согласие: {VERSION}, {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n"
+        f"Согласие: {VERSION}, {datetime.now(timezone.utc).isoformat(timespec='seconds')}"
     )
-    tls = ssl.create_default_context()
-    if SMTP_MODE == "ssl":
-        client = smtplib.SMTP_SSL(SMTP_HOST, int(SMTP_PORT), context=tls, timeout=5)
-    else:
-        client = smtplib.SMTP(SMTP_HOST, int(SMTP_PORT), timeout=5)
-    try:
-        if SMTP_MODE == "starttls":
-            client.starttls(context=tls)
-        client.login(SMTP_USER, SMTP_PASSWORD)
-        if client.send_message(mail):
-            raise smtplib.SMTPException("Recipient refused")
-    finally:
-        client.close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -176,10 +195,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.json_reply(429)
         try:
             deliver(lead)
-        except (smtplib.SMTPException, OSError):
+        except (OSError, ValueError, TimeoutError):
             return self.json_reply(502)
         return self.json_reply(200, True)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:] == ["--test-max"]:
+    try:
+        send_to_max("Beauty Scout: тест доставки заявок. Данных клиента в этом сообщении нет.")
+    except (OSError, ValueError, TimeoutError):
+        raise SystemExit("MAX did not confirm the test message. Check recipient, token and TLS.")
+    print("MAX accepted the test message. Confirm it arrived in Alice’s private MAX chat.")
+elif __name__ == "__main__":
     ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler).serve_forever()
