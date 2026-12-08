@@ -1,6 +1,37 @@
 const modal=document.querySelector('dialog'),heading=document.querySelector('#dialogTitle'),content=document.querySelector('#contents');
 const services=[["Макияж","Дневной · Вечерний · Свадебный","Дневной, вечерний или свадебный макияж. Обсудите с Алисой желаемый образ и дату."],["Причёски","Локоны · Собранные образы","Обсудите с Алисой длину волос, желаемую укладку и дату."],["Обучение","Индивидуальный урок по макияжу","Напишите Алисе, чему хотите научиться: подобрать повседневный макияж, разобраться с косметикой или отработать конкретный приём."]];
 function panel(title){modal.classList.remove('has-service-gallery');heading.textContent=title;content.replaceChildren();if(!modal.open)modal.showModal();modal.scrollTop=0}
+
+function formatBookingPhone(value){
+  const digits=value.replace(/\D/g,'');
+  if(value.trim().startsWith('+') && digits && digits[0]!=='7')return '+'+digits.slice(0,15);
+  let local=digits;
+  if((value.trim().startsWith('+7') && digits.startsWith('7')) || (digits.length===11 && /^[78]/.test(digits)))local=digits.slice(1);
+  if(local.length===11 && /^[78]/.test(local))local=local.slice(1);
+  local=local.slice(0,10);
+  if(!local)return '+7 ';
+  let formatted='+7 ('+local.slice(0,3);
+  if(local.length>3)formatted+=') '+local.slice(3,6);
+  if(local.length>6)formatted+='-'+local.slice(6,8);
+  if(local.length>8)formatted+='-'+local.slice(8,10);
+  return formatted;
+}
+function applyBookingPhone(input,raw,cursor=raw.length){
+  const formatted=formatBookingPhone(raw);
+  const digitCount=raw.slice(0,cursor).replace(/\D/g,'').length;
+  input.value=formatted;
+  let position=formatted.length;
+  if(cursor<raw.length){
+    let seen=0;
+    for(let i=0;i<formatted.length;i++){
+      if(/\d/.test(formatted[i]))seen++;
+      if(seen>=digitCount){position=i+1;break;}
+    }
+    if(formatted.startsWith('+7'))position=Math.max(3,position);
+  }
+  if(document.activeElement===input)input.setSelectionRange(position,position);
+}
+
 function initBookingForm(){
   const form=document.getElementById('booking-form');
   const state=form.querySelector('.booking-form-status'), send=form.querySelector('button');
@@ -26,8 +57,30 @@ function initBookingForm(){
     contact.inputMode=rule[2]?'tel':'text';
     contact.autocomplete=rule[2]?'tel':'off';
     contact.autocapitalize='none';
+    if(rule[2]&&!contact.value)contact.value='+7 ';
   }
   channel.addEventListener('change',()=>{syncContact(true);state.textContent='';});
+  const phoneSelected=()=>channel.value==='phone'||channel.value==='max';
+  contact.addEventListener('input',()=>{
+    if(phoneSelected())applyBookingPhone(contact,contact.value,contact.selectionStart??contact.value.length);
+  });
+  contact.addEventListener('paste',e=>{
+    if(!phoneSelected()||!e.clipboardData)return;
+    const text=e.clipboardData.getData('text').trim();
+    const digits=text.replace(/\D/g,'');
+    if(digits.length<10||!/^\+?[0-9 ()-]+$/.test(text))return;
+    e.preventDefault();
+    applyBookingPhone(contact,text);
+  });
+  contact.addEventListener('keydown',e=>{
+    if(!phoneSelected()||!['Backspace','Delete'].includes(e.key)||contact.selectionStart!==contact.selectionEnd)return;
+    const raw=contact.value, caret=contact.selectionStart??0, at=e.key==='Backspace'?caret-1:caret, dir=e.key==='Backspace'?-1:1;
+    if(at<0||at>=raw.length||/\d/.test(raw[at]))return;
+    let digit=at;
+    while(digit>=0&&digit<raw.length&&!/\d/.test(raw[digit]))digit+=dir;
+    if(digit<0||digit>=raw.length||(raw.startsWith('+7')&&digit<2))return;
+    e.preventDefault();applyBookingPhone(contact,raw.slice(0,digit)+raw.slice(digit+1),digit);
+  });
   syncContact(false);
   const config=window.BEAUTY_SCOUT_BOOKING||{};
   const endpoint=config.endpoint === 'https://functions.yandexcloud.net/d4ep8onmo9avhifs5t55' ? config.endpoint : '';
@@ -53,10 +106,10 @@ function initBookingForm(){
     const choice=channel.value, raw=contact.value.trim();
     if(!Object.hasOwn(channels,choice))return;
     const tel=channels[choice][2], digits=raw.replace(/\D/g,'');
-    const valid=tel ? /^\+?[0-9 ()-]{1,32}$/.test(raw)&&digits.length>=10&&digits.length<=15
+    const valid=tel ? /^\+?[0-9 ()-]{1,32}$/.test(raw)&&(raw.startsWith('+7')?digits.length===11:digits.length>=10&&digits.length<=15)
       : ({telegram:/^@?[A-Za-z0-9_]{5,32}$/,vk:/^[A-Za-z0-9_.]{2,64}$/,instagram:/^@?[A-Za-z0-9_.]{1,30}$/})[choice].test(raw);
     if(!valid){
-      contact.setAttribute('aria-invalid','true');state.textContent=tel?'Проверьте номер телефона.':'Проверьте имя пользователя.';contact.focus();return;
+      contact.setAttribute('aria-invalid','true');state.textContent=tel?'Введите номер полностью, например +7 (999) 123-45-67.':'Проверьте имя пользователя.';contact.focus();return;
     }
     contact.removeAttribute('aria-invalid');send.disabled=true;state.textContent='Отправляем заявку…';
     try{
