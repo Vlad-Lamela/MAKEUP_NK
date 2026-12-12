@@ -124,27 +124,16 @@ function initBookingForm(){
 }
 initBookingForm();
 function addAction(){const link=document.createElement('a');link.className='pill';link.textContent='Записаться →';link.href='#booking';link.onclick=()=>modal.close();content.append(link)}
-const servicePhotos = [
-  [
-    ['makeup-pearl-dec.webp','Вечерний макияж с жемчужным акцентом'],
-    ['portrait-2.jpg','Вечерний макияж'],
-    ['makeup-color-dec.webp','Макияж с цветными графичными стрелками'],
-    ['portrait-1.jpg','Дневной макияж'],
-    ['look-pearl.jpg','Макияж со стрелками и жемчужным акцентом'],
-    ['work-1208.jpg','Макияж с кристаллами'],
-    ['makeup-violet.jpg','Цветная графика'],
-    ['portrait-3.jpg','Свадебный макияж'],
-    ['work-6174.jpg','Макияж с неоновыми стрелками']
-  ],
-  [
-    ['hair-high-dec.webp','Высокий пучок'],
-    ['hair-curls-dec.webp','Объёмные локоны'],
-    ['hair-low-dec.webp','Низкий пучок'],
-    ['work-6066.jpg','Укладка с розовыми бантами'],
-    ['hair-twist-dec.webp','Собранная причёска с объёмным плетением']
-  ],
-  []
-];
+const allSlides = [...document.querySelectorAll('.slide[data-categories]')];
+function inCategory(slide, category) {
+  return category === 'all' || slide.dataset.categories.split(' ').includes(category);
+}
+const servicePhotos = ['makeup','hair','course'].map(category =>
+  allSlides.filter(slide => inCategory(slide, category)).map(slide => {
+    const img = slide.querySelector('img');
+    return [img.getAttribute('src').slice('assets/'.length), img.alt];
+  })
+);
 function addCourseProgram() {
   const program = document.createElement('section');
   program.className = 'course-program';
@@ -234,7 +223,7 @@ document.querySelector('[data-about]').addEventListener('click', () => {
 });
 
 const showcase = document.querySelector('.showcase');
-const slides = [...showcase.querySelectorAll('.slide')];
+let slides = allSlides;
 const orbit = showcase.classList.contains('orbit');
 const play = showcase.querySelector('.slide-play');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -325,7 +314,8 @@ function updateOrbitCards() {
     slide.setAttribute('aria-label', action + ' — ' + slide.querySelector('img').alt);
   });
 }
-if (orbit) {
+function buildDots() {
+  dots.replaceChildren();
   slides.forEach((slide, index) => {
     const dot = document.createElement('button');
     dot.type = 'button';
@@ -335,7 +325,14 @@ if (orbit) {
     dots.append(dot);
     slide.style.setProperty('--place', (360 * index / slides.length) + 'deg');
     slide.inert = false;
+  });
+  updateOrbitCards();
+}
+if (orbit) {
+  buildDots();
+  allSlides.forEach(slide => {
     slide.addEventListener('click', event => {
+      const index = slides.indexOf(slide);
       if (index === current) return;
       event.stopImmediatePropagation();
       const distance = (index - current + slides.length) % slides.length;
@@ -344,6 +341,17 @@ if (orbit) {
   });
   updateOrbitCards();
   phone.addEventListener('change', updateOrbitCards);
+  const filters = document.querySelectorAll('[data-category]');
+  for (const filter of filters) filter.onclick = () => {
+    releaseDrag();
+    slides = allSlides.filter(slide => inCategory(slide, filter.dataset.category));
+    for (const slide of allSlides) slide.hidden = !slides.includes(slide);
+    for (const button of filters) button.setAttribute('aria-pressed', String(button === filter));
+    current = orbitSteps = 0;
+    photos.style.setProperty('--phase','0deg');
+    buildDots();
+    refreshPlayback();
+  };
 }
 let suppressClickUntil = 0;
 function releaseDrag() {

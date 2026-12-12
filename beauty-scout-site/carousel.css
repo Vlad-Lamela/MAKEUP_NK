@@ -145,3 +145,8 @@
     transform:none;
   }
 }
+
+.work-filters { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 1rem; }
+.work-filters button { border:1px solid currentColor; border-radius:2rem; padding:.55em 1em; font:inherit; color:inherit; background:transparent; cursor:pointer; }
+.work-filters button[aria-pressed="true"] { background:#402c49; color:#fff; }
+.orbit .slide[hidden] { display:none; }
