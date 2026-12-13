@@ -22,6 +22,8 @@ let token = sessionStorage.getItem("bs-session"),
 function reset() {
   ++generation;
   sessionStorage.removeItem("bs-session");
+  if (token && typeof token !== "string")
+    trustedDevice.forget().catch(() => {});
   token = null;
   rows = [];
   $("#entry").hidden = false;
@@ -37,15 +39,17 @@ function reset() {
 }
 async function api(action, fields = {}) {
   const current = token;
+  const body = JSON.stringify({ action, ...fields });
+  const signature = current ? await trustedDevice.sign(current, body) : null;
   const r = await fetch(endpoint, {
     method: "POST",
     credentials: "omit",
     redirect: "error",
     headers: {
       "Content-Type": "application/json",
-      ...(current ? { "X-Session": current } : {}),
+      ...(current ? { "X-Session": signature } : {}),
     },
-    body: JSON.stringify({ action, ...fields }),
+    body,
     signal: AbortSignal.timeout(25000),
   });
   if (r.status === 409)
@@ -62,6 +66,7 @@ async function api(action, fields = {}) {
     throw Error("Для Метрики нужен токен чтения на сервере.");
   if (!r.ok) throw Error("Сервис недоступен. Повторите позже.");
   const result = await r.json();
+  if (current !== token && action !== "logout") throw Error("Сессия изменена.");
   if (!result.ok) throw Error("Запрос отклонён.");
   return result;
 }
@@ -75,10 +80,25 @@ $("#login").onsubmit = async (e) => {
   $("form small").textContent = "";
   $("#login button").disabled = true;
   try {
-    const data = await api("login", Object.fromEntries(new FormData(form)));
-    if (!data.token) throw Error("Кабинет ещё не подключён.");
-    token = data.token;
-    sessionStorage.setItem("bs-session", token);
+    const remember = $("#remember").checked;
+    const data = await api("login", {
+      ...Object.fromEntries(new FormData(form)),
+      remember,
+    });
+    if (data.device) {
+      try {
+        token = await trustedDevice.remember(data);
+      } catch {
+        throw Error(
+          "Не удалось запомнить вход. Снимите отметку и войдите снова.",
+        );
+      }
+      sessionStorage.removeItem("bs-session");
+    } else {
+      if (!data.token) throw Error("Не удалось войти.");
+      token = data.token;
+      sessionStorage.setItem("bs-session", token);
+    }
     form.reset();
     show(startPage());
   } catch (e) {
@@ -341,6 +361,10 @@ async function load() {
 }
 function show(next) {
   page = next;
+  $("#deviceInfo").textContent = token?.expires
+    ? "Вход сохранён до " +
+      new Date(token.expires * 1000).toLocaleDateString("ru-RU")
+    : "Временный вход. Для сохранения выйдите и отметьте «Запомнить на 30 дней» при входе.";
   $("#entry").hidden = true;
   frame.loading = "eager";
   $("#app").hidden = false;
@@ -706,7 +730,27 @@ async function loadContent(n) {
     $("#blocks").append(album("look"));
   }
 }
-if (token) show(startPage());
+async function resume() {
+  $("#remember").checked =
+    window.navigator.standalone === true ||
+    matchMedia("(display-mode: standalone)").matches;
+  $("#login button").disabled = true;
+  try {
+    token = token || (await trustedDevice.read().catch(() => null));
+    if (!token) return;
+    $("#login small").textContent = "Проверяем вход…";
+    await api("session");
+    $("#login small").textContent = "";
+    show(startPage());
+  } catch (e) {
+    token = null;
+    $("#login small").textContent =
+      e.message + " При проблемах с сетью обновите страницу.";
+  } finally {
+    $("#login button").disabled = false;
+  }
+}
+resume();
 
 function mergePhotos(base, items) {
   photos = [

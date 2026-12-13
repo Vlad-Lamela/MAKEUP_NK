@@ -185,6 +185,36 @@ def cached_report(db, days):
     return response(**data)
 
 
+def device_secret(device):
+    return hmac.digest(env['OWNER_HASH'].encode(), ('device:' + device).encode(), 'sha256')
+
+
+def authenticate(db, token, body):
+    now = time.time()
+    if re.fullmatch('[0-9a-f]{64}', token):
+        key = 'temp/session/' + digest(token)
+        session = db.get(key)
+        if session and session[0] > now and session[1] == digest(env['OWNER_HASH'].split(':')[1]):
+            return key
+        return None
+    if not re.fullmatch(r'[0-9a-f]{64}:[0-9]{10}:[0-9a-f]{64}', token):
+        return None
+    device, stamp, signature = token.split(':')
+    if abs(now - int(stamp)) > 120:
+        return None
+    raw = body if isinstance(body, bytes) else body.encode()
+    expected = hmac.new(device_secret(device), stamp.encode() + b':' + raw, 'sha256')
+    if not hmac.compare_digest(expected.hexdigest(), signature):
+        return None
+    key = 'devices/' + digest(device)
+    expires = db.get(key)
+    if expires and expires > now:
+        return key
+    if expires:
+        db.delete(key)
+    return None
+
+
 def login(db, event, b):
     if not limit(db, 'login', event, 6):
         return response(429)
@@ -194,6 +224,10 @@ def login(db, event, b):
     if not hmac.compare_digest(actual, expected) or b.get('login') != env['OWNER_LOGIN']:
         return response(401)
     token = secrets.token_hex(32)
+    if b.get('remember') is True:
+        expires = int(time.time()) + 30*DAY
+        db.put('devices/' + digest(token), expires)
+        return response(device=token, secret=device_secret(token).hex(), expires=expires)
     db.put('temp/session/' + digest(token), [int(time.time()) + 43200, digest(expected)])
     return response(token=token)
 
@@ -331,12 +365,11 @@ def route(event, context):
     if action == 'login':
         return login(db, event, b)
     token = headers.get('x-session','')
-    if not re.fullmatch('[0-9a-f]{64}', token):
+    key = authenticate(db, token, body)
+    if not key:
         return response(401)
-    key = 'temp/session/' + digest(token)
-    session = db.get(key)
-    if not session or session[0] <= time.time() or session[1] != digest(env['OWNER_HASH'].split(':')[1]):
-        return response(401)
+    if action == 'session':
+        return response()
     if action == 'section':
         return update_section(db, b)
     if action == 'logout':

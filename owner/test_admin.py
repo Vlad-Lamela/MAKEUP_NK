@@ -114,3 +114,22 @@ class TestAdmin(unittest.TestCase):
         self.assertEqual(item['tags'],['hair'])
         self.call(action='editPhoto',id='4',tags=[],title='Curls')
         self.assertTrue(self.call(action='gallery')['items'][0]['hidden'])
+
+    def test_device(self):
+        grant = self.call(action='login',login='test',password='test',remember=True)
+        def sign(action):
+            stamp = str(int(admin.time.time()))
+            msg = stamp + ':' + json.dumps(dict(action=action))
+            sig = admin.hmac.new(bytes.fromhex(grant['secret']),msg.encode(),'sha256')
+            self.token = ':'.join([grant['device'],stamp,sig.hexdigest()])
+        sign('session')
+        self.call(action='session')
+        self.call(401,action='inbox')
+        with patch.object(admin.time,'time',return_value=grant['expires']+1):
+            sign('session')
+            self.call(401,action='session')
+        grant = self.call(action='login',login='test',password='test',remember=True)
+        sign('logout')
+        self.call(action='logout')
+        sign('session')
+        self.call(401,action='session')

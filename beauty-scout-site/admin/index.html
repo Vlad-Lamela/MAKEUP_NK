@@ -13,11 +13,18 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; connect-src 'self' https://functions.yandexcloud.net; img-src 'self' https://functions.yandexcloud.net blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'"
     />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="bs-180.png" />
+    <link rel="icon" type="image/png" href="bs-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Beauty Scout" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <script defer src="device.js?v=iphone1"></script>
     <title>Кабинет Алисы · Beauty Scout</title>
-    <link rel="stylesheet" href="admin.css?v=sections3" />
+    <link rel="stylesheet" href="admin.css?v=iphone1" />
     <script defer src="../booking-config.js?v=booking-20261213"></script>
     <script defer src="../sections.js?v=2"></script>
-    <script defer src="admin.js?v=sections3"></script>
+    <script defer src="admin.js?v=iphone1"></script>
   </head>
   <body>
     <div id="entry">
@@ -41,6 +48,9 @@
             autocomplete="current-password"
             required
         /></label>
+        <label
+          ><input id="remember" type="checkbox" />Запомнить на 30 дней</label
+        >
         <button class="primary">Войти →</button><small role="alert"></small>
       </form>
     </div>
@@ -95,6 +105,11 @@
         </header>
         <p id="error" role="alert"></p>
         <section id="settings" hidden>
+          <div class="card">
+            <h2>Вход на устройстве</h2>
+            <p id="deviceInfo"></p>
+            <small>Чтобы удалить сохранённый вход, нажмите «Выйти».</small>
+          </div>
           <div class="card">
             <h2>Кабинет Алисы</h2>
             <p>Beauty Scout · Нижнекамск</p>

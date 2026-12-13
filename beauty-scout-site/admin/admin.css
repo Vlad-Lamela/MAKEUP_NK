@@ -475,3 +475,17 @@ iframe.wide {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@media (display-mode: standalone) {
+  aside {
+    padding-top: calc(10px + env(safe-area-inset-top));
+  }
+  #entry {
+    min-height: 100dvh;
+    padding-block: calc(18px + env(safe-area-inset-top))
+      calc(18px + env(safe-area-inset-bottom));
+  }
+  body {
+    overscroll-behavior-y: none;
+  }
+}
