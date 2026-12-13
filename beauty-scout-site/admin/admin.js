@@ -432,10 +432,9 @@ async function load(initialRows) {
 }
 function show(next, initialRows) {
   page = next;
-  $("#deviceInfo").textContent = token?.expires
-    ? "Вход сохранён до " +
-      new Date(token.expires * 1000).toLocaleDateString("ru-RU")
-    : "Временный вход. Для сохранения выйдите и отметьте «Запомнить на 30 дней» при входе.";
+  $("#deviceInfo").textContent = token?.device
+    ? "Вход сохранён до выхода из кабинета."
+    : "Временный вход. Для сохранения при входе выберите «Оставаться в системе на этом устройстве».";
   $("#entry").hidden = true;
   if (next === "sections" && !frame.hasAttribute("src")) {
     frame.loading = "eager";

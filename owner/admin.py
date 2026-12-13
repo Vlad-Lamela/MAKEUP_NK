@@ -211,12 +211,18 @@ def authenticate(db, token, body):
     expected = hmac.new(device_secret(device), stamp.encode() + b':' + raw, 'sha256')
     if not hmac.compare_digest(expected.hexdigest(), signature):
         return None
-    key = 'devices/' + digest(device)
-    expires = db.get(key)
+    key = 'trusted/' + digest(device)
+    if db.get(key) == 'active':
+        return key
+    # Migrate only valid legacy grants after verifying their signed request.
+    legacy = 'devices/' + digest(device)
+    expires = db.get(legacy)
     if expires and expires > now:
+        db.put(key, 'active')
+        db.delete(legacy)
         return key
     if expires:
-        db.delete(key)
+        db.delete(legacy)
     return None
 
 
@@ -235,9 +241,8 @@ def login(db, event, b):
         db.delete(path)
     token = secrets.token_hex(32)
     if b.get('remember') is True:
-        expires = int(time.time()) + 30*DAY
-        db.put('devices/' + digest(token), expires)
-        return response(device=token, secret=device_secret(token).hex(), expires=expires, serverTime=int(time.time()))
+        db.put('trusted/' + digest(token), 'active')
+        return response(device=token, secret=device_secret(token).hex(), serverTime=int(time.time()))
     db.put('temp/session/' + digest(token), [int(time.time()) + 43200, digest(expected)])
     return response(token=token)
 

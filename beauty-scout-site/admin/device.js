@@ -35,7 +35,7 @@ const trustedDevice = (() => {
     });
   }
   const forget = () => store("readwrite", (s) => s.delete("current"));
-  async function remember({ device, secret, expires }) {
+  async function remember({ device, secret }) {
     const bytes = Uint8Array.from(secret.match(/../g), (h) => parseInt(h, 16));
     const key = await crypto.subtle.importKey(
       "raw",
@@ -44,7 +44,7 @@ const trustedDevice = (() => {
       false,
       ["sign"],
     );
-    const record = { device, key, expires };
+    const record = { device, key };
     try {
       await store("readwrite", (s) => s.put(record, "current"));
     } catch {
@@ -53,12 +53,7 @@ const trustedDevice = (() => {
     return record;
   }
   async function read() {
-    const record = await store("readonly", (s) => s.get("current"));
-    if (record && Date.now() >= record.expires * 1000) {
-      await forget();
-      return null;
-    }
-    return record;
+    return store("readonly", (s) => s.get("current"));
   }
   async function sign(session, body, offset = 0) {
     if (typeof session === "string") return session;
