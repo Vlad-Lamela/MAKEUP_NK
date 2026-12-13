@@ -1,0 +1,176 @@
+[
+  {
+    "id": "7",
+    "tags": [
+      "makeup"
+    ],
+    "file": "makeup-pearl-dec.webp",
+    "title": "Вечерний макияж с жемчужным акцентом"
+  },
+  {
+    "id": "2",
+    "tags": [
+      "makeup"
+    ],
+    "file": "portrait-2.jpg",
+    "title": "Вечерний макияж"
+  },
+  {
+    "id": "8",
+    "tags": [
+      "makeup"
+    ],
+    "file": "makeup-color-dec.webp",
+    "title": "Макияж с цветными графичными стрелками"
+  },
+  {
+    "id": "10",
+    "tags": [
+      "hair"
+    ],
+    "file": "hair-high-dec.webp",
+    "title": "Гладкая причёска с высоким пучком"
+  },
+  {
+    "id": "4",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "work-1208.jpg",
+    "title": "Макияж с кристаллами и локоны"
+  },
+  {
+    "id": "12",
+    "tags": [
+      "hair"
+    ],
+    "file": "hair-curls-dec.webp",
+    "title": "Укладка с объёмными локонами"
+  },
+  {
+    "id": "1",
+    "tags": [
+      "makeup"
+    ],
+    "file": "portrait-1.jpg",
+    "title": "Дневной макияж"
+  },
+  {
+    "id": "11",
+    "tags": [
+      "hair"
+    ],
+    "file": "hair-low-dec.webp",
+    "title": "Гладкая причёска с низким пучком"
+  },
+  {
+    "id": "6",
+    "tags": [
+      "makeup"
+    ],
+    "file": "work-6174.jpg",
+    "title": "Макияж с неоновыми стрелками"
+  },
+  {
+    "id": "9",
+    "tags": [
+      "hair"
+    ],
+    "file": "hair-twist-dec.webp",
+    "title": "Собранная причёска с объёмным плетением"
+  },
+  {
+    "id": "3",
+    "tags": [
+      "makeup"
+    ],
+    "file": "portrait-3.jpg",
+    "title": "Свадебный макияж"
+  },
+  {
+    "id": "5",
+    "tags": [
+      "hair"
+    ],
+    "file": "work-6066.jpg",
+    "title": "Укладка с розовыми бантами"
+  },
+  {
+    "id": "13",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-13.webp",
+    "title": "Мягкие локоны и серебристый макияж глаз"
+  },
+  {
+    "id": "14",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-14.webp",
+    "title": "Светлые волны и макияж с растушёванной стрелкой"
+  },
+  {
+    "id": "15",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-15.webp",
+    "title": "Голливудская волна и дымчатый макияж"
+  },
+  {
+    "id": "16",
+    "tags": [
+      "makeup"
+    ],
+    "file": "look-16.webp",
+    "title": "Чёрные стрелки и мерцающие тени"
+  },
+  {
+    "id": "17",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-17.webp",
+    "title": "Тёмные волны и золотистые тени"
+  },
+  {
+    "id": "18",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-18.webp",
+    "title": "Собранные пряди с локонами и сияющий нюд"
+  },
+  {
+    "id": "19",
+    "tags": [
+      "makeup"
+    ],
+    "file": "look-19.webp",
+    "title": "Мягкая стрелка и глянцевые губы"
+  },
+  {
+    "id": "20",
+    "tags": [
+      "makeup",
+      "hair",
+      "look"
+    ],
+    "file": "look-20.webp",
+    "title": "Образ с длинными волнами и выразительным макияжем глаз"
+  }
+]

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#f7f7fb" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://functions.yandexcloud.net; img-src 'self' https://functions.yandexcloud.net blob:; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <title>Кабинет Алисы · Beauty Scout</title>
+    <link rel="stylesheet" href="admin.css" />
+    <script defer src="../booking-config.js?v=booking-20261213"></script>
+    <script defer src="admin.js"></script>
+  </head>
+  <body>
+    <div id="entry">
+      <form id="login" class="card" method="post">
+        <div class="brand">
+          <img src="../assets/brand-monogram.png" alt="" />Beauty Scout
+        </div>
+        <h1>Кабинет Алисы</h1>
+        <label
+          >Логин<input
+            name="login"
+            autocomplete="username"
+            required
+            autocapitalize="none"
+            spellcheck="false"
+        /></label>
+        <label
+          >Пароль<input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+        /></label>
+        <button class="primary">Войти →</button><small role="alert"></small>
+      </form>
+    </div>
+    <div id="app" hidden>
+      <aside>
+        <div class="brand">
+          <img src="../assets/brand-monogram.png" alt="" />Beauty Scout
+        </div>
+        <nav>
+          <button data-page="stats">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8" /></svg
+            >Обзор
+          </button>
+          <button data-page="inbox">
+            <svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 6l9 7 9-7" /></svg
+            >Заявки
+          </button>
+          <button data-page="contacts">
+            <svg viewBox="0 0 24 24">
+              <circle cx="10" cy="8" r="4" />
+              <path d="M2 21q0-12 16  -5l1 5M17 4q6 4 0 8" /></svg
+            >Контакты
+          </button>
+          <button data-page="gallery">
+            <svg viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="3" />
+              <circle cx="9" cy="9" r="2" />
+              <path d="M4 19l9-8 8 7" /></svg
+            >Фото
+          </button>
+        </nav>
+        <button id="exit">Выйти</button>
+      </aside>
+      <main>
+        <header>
+          <h1></h1>
+          <button id="refresh" aria-label="Обновить">↻</button>
+        </header>
+        <p id="error" role="alert"></p>
+        <section id="stats">
+          <div class="row">
+            <strong>Яндекс Метрика</strong
+            ><select id="period" aria-label="Период">
+              <option value="1">Сегодня</option>
+              <option value="7" selected>7 дней</option>
+              <option value="30">30 дней</option>
+            </select>
+          </div>
+          <div id="metrics"></div>
+          <div class="row">
+            <h2>Последние заявки</h2>
+            <button id="more">Все →</button>
+          </div>
+          <div id="recent"></div>
+        </section>
+        <section id="people" hidden>
+          <div class="row">
+            <input
+              type="search"
+              id="search"
+              placeholder="Поиск по контакту"
+              aria-label="Поиск по контакту"
+            />
+            <select id="status" aria-label="Статус">
+              <option value="">Все</option>
+              <option value="new">Новые</option>
+              <option value="active">В работе</option>
+              <option value="booked">Записаны</option>
+            </select>
+          </div>
+          <div id="list"></div>
+        </section>
+        <section id="gallery" hidden>
+          <form id="upload" class="card">
+            <h2>Добавить в портфолио</h2>
+            <input
+              type="file"
+              name="photo"
+              accept="image/*"
+              required
+              aria-label="Фото"
+            />
+            <input
+              name="title"
+              maxlength="100"
+              placeholder="Описание фотографии"
+              required
+              aria-label="Описание фотографии"
+            />
+            <div class="tags">
+              <label
+                ><input
+                  type="checkbox"
+                  name="tags"
+                  value="makeup"
+                  checked
+                />Макияж</label
+              ><label
+                ><input
+                  type="checkbox"
+                  name="tags"
+                  value="hair"
+                />Причёски</label
+              ><label
+                ><input type="checkbox" name="tags" value="look" />Образы</label
+              >
+            </div>
+            <button class="primary">Опубликовать на сайте</button>
+          </form>
+          <div id="works"></div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

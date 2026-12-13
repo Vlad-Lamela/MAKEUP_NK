@@ -100,6 +100,8 @@ function initBookingForm(){
     consent.append(cb,copy);form.insertBefore(consent,send);
     send.disabled=false;state.textContent='';
   }
+  let requestId;
+  form.addEventListener('input',()=>{requestId=null});
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(!ready || !cb.checked || send.disabled || form.elements.namedItem('website').value)return;
@@ -114,24 +116,83 @@ function initBookingForm(){
     contact.removeAttribute('aria-invalid');send.disabled=true;state.textContent='Отправляем заявку…';
     try{
       const result=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
-        body:JSON.stringify({channel:choice,contact:raw,comment:note.value.trim(),consent:true,consentVersion:config.consentVersion,website:''}),signal:AbortSignal.timeout(12000)});
+        body:JSON.stringify({requestId:requestId??=crypto.randomUUID().replaceAll("-",""),channel:choice,contact:raw,comment:note.value.trim(),consent:true,consentVersion:config.consentVersion,website:''}),signal:AbortSignal.timeout(12000)});
       if(!result.ok || (await result.json()).ok!==true)throw Error('submission_failed');
       window.bsGoal?.('booking_success');
-      form.reset();syncContact(true);state.textContent='Заявка отправлена. Алиса ответит выбранным способом, чтобы подтвердить запись.';
+      requestId=null;form.reset();syncContact(true);state.textContent='Заявка отправлена. Алиса ответит выбранным способом, чтобы подтвердить запись.';
     }catch{state.textContent='Не удалось отправить заявку. Попробуйте ещё раз или напишите Алисе в мессенджере.';}
     finally{send.disabled=false;}
   });
 }
 initBookingForm();
 function addAction(){const link=document.createElement('a');link.className='pill';link.textContent='Записаться →';link.href='#booking';link.onclick=()=>modal.close();content.append(link)}
+modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()});
+
+document.querySelector('[data-about]').addEventListener('click', () => {
+  panel('Алиса · Beauty Scout');
+  const intro = document.createElement('p');
+  intro.textContent = 'Я принимаю в салоне Dream Room в Нижнекамске, на улице Бызова, 2к2. Можно записаться на макияж, причёску, полный образ или индивидуальное обучение.';
+  content.append(intro);
+  const portfolio = document.createElement('a');
+  portfolio.className = 'channel';
+  portfolio.href = '#works';
+  portfolio.textContent = 'Посмотреть мои работы →';
+  portfolio.addEventListener('click', () => modal.close());
+  content.append(portfolio);
+  addAction('Обсудить образ с Алисой');
+});
+
+async function initGallery(){
+  const endpoint=window.BEAUTY_SCOUT_BOOKING?.endpoint;
+  let servicePhotos;
+  const galleryReady=loadPhotos();
+  async function loadPhotos(){
+  if(location.origin==='https://makeup-nk.ru' && endpoint){
+    try{
+      const res=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'gallery'}),signal:AbortSignal.timeout(2500)});
+      const {items}=await res.json();
+      const container=document.querySelector('.slide-photos');
+      for(const item of items.slice().reverse()){
+        if(item.hidden){
+          for(const el of container.querySelectorAll('[data-look]'))if(el.dataset.look===item.id)el.remove();
+          continue;
+        }
+        const slide=document.createElement('button'),img=new Image();
+        slide.className='slide';slide.dataset.look=item.id;slide.dataset.categories=item.tags.join(' ');
+        img.alt=item.title;img.src=endpoint+'?photo='+encodeURIComponent(item.id);img.loading='lazy';
+        slide.append(img);container.prepend(slide);
+      }
+    }catch{ /* Keep the bundled portfolio available offline. */ }
+  }
+  }
+document.querySelectorAll('[data-service]').forEach(button=>button.onclick=async()=>{
+  await galleryReady;
+  const index=Number(button.dataset.service),[name,,desc]=services[index], photos=servicePhotos[index];
+  panel(name);
+  window.bsGoal?.(['service_makeup','service_hair','service_course'][index]);
+  modal.classList.toggle('has-service-gallery',photos.length>0);
+  if (index === 2) addCourseProgram();
+  else {
+    const p=document.createElement('p');p.textContent=desc;content.append(p);
+    if(photos.length)addServiceGallery(name,photos);
+  }
+  addAction();
+});
+  await galleryReady;
+  const visibleSlides=[...document.querySelectorAll('.slide[data-categories]')];
+  for(const filter of document.querySelectorAll('[data-category]')){
+    filter.hidden=!visibleSlides.some(s=>inCategory(s,filter.dataset.category));
+  }
+  document.querySelector('.showcase').hidden=!visibleSlides.length;
 const allSlides = [...document.querySelectorAll('.slide[data-categories]')];
 function inCategory(slide, category) {
   return category === 'all' || slide.dataset.categories.split(' ').includes(category);
 }
-const servicePhotos = ['makeup','hair','course'].map(category =>
+servicePhotos = ['makeup','hair','course'].map(category =>
   allSlides.filter(slide => inCategory(slide, category)).map(slide => {
     const img = slide.querySelector('img');
-    return [img.getAttribute('src').slice('assets/'.length), img.alt];
+    return [img.getAttribute('src'), img.alt];
   })
 );
 function addCourseProgram() {
@@ -176,7 +237,7 @@ function addServiceGallery(name, items) {
   let index=0,start=null;
   function draw() {
     const [file,label]=items[index];
-    photo.src='assets/'+file;
+    photo.src=file;
     photo.alt=label;caption.textContent=label;count.textContent=(index+1)+' / '+items.length;
   }
   function step(delta) {index=(index+delta+items.length)%items.length;draw();window.bsGoal?.('gallery_step');}
@@ -193,36 +254,9 @@ function addServiceGallery(name, items) {
   },{passive:true});
   draw();content.append(gallery);
 }
-document.querySelectorAll('[data-service]').forEach(button=>button.onclick=()=>{
-  const index=Number(button.dataset.service),[name,,desc]=services[index], photos=servicePhotos[index];
-  panel(name);
-  window.bsGoal?.(['service_makeup','service_hair','service_course'][index]);
-  modal.classList.toggle('has-service-gallery',photos.length>0);
-  if (index === 2) addCourseProgram();
-  else {
-    const p=document.createElement('p');p.textContent=desc;content.append(p);
-    if(photos.length)addServiceGallery(name,photos);
-  }
-  addAction();
-});
 document.querySelectorAll('[data-look]').forEach(el=>el.onclick=()=>{const img=el.querySelector('img').cloneNode();panel(img.alt);window.bsGoal?.('photo_open');img.loading='eager';content.append(img);addAction(img.alt)});
-modal.querySelector('.close').onclick=()=>modal.close();modal.addEventListener('click',e=>{if(e.target!==modal)return;const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()});
-
-document.querySelector('[data-about]').addEventListener('click', () => {
-  panel('Алиса · Beauty Scout');
-  const intro = document.createElement('p');
-  intro.textContent = 'Я принимаю в салоне Dream Room в Нижнекамске, на улице Бызова, 2к2. Можно записаться на макияж, причёску, полный образ или индивидуальное обучение.';
-  content.append(intro);
-  const portfolio = document.createElement('a');
-  portfolio.className = 'channel';
-  portfolio.href = '#works';
-  portfolio.textContent = 'Посмотреть мои работы →';
-  portfolio.addEventListener('click', () => modal.close());
-  content.append(portfolio);
-  addAction('Обсудить образ с Алисой');
-});
-
 const showcase = document.querySelector('.showcase');
+if(!allSlides.length)return;
 let slides = allSlides;
 const orbit = showcase.classList.contains('orbit');
 const play = showcase.querySelector('.slide-play');
@@ -423,6 +457,9 @@ document.addEventListener('visibilitychange', refreshPlayback);
 new MutationObserver(refreshPlayback).observe(modal, { attributes:true, attributeFilter:['open'] });
 motion.addEventListener('change', () => { if (motion.matches) playing = false; refreshPlayback(); });
 refreshPlayback();
+
+}
+initGallery();
 
 // An outbound click is a visit to the booking channel, not a confirmed booking.
 document.addEventListener('click', (e) => {
