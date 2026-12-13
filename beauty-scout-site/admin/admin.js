@@ -15,18 +15,36 @@ const escapeHTML = (value) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-let token = sessionStorage.getItem("bs-session"),
+function readSetting(key, tab = false) {
+  try {
+    return (tab ? sessionStorage : localStorage).getItem(key);
+  } catch {
+    return null;
+  }
+}
+function setSession(value) {
+  try {
+    if (value) sessionStorage.setItem("bs-session", value);
+    else sessionStorage.removeItem("bs-session");
+  } catch {}
+}
+let clockOffset = 0,
+  loaded = false;
+let token = readSetting("bs-session", true),
   page = "stats",
   rows = [],
   generation = 0;
 function reset() {
   ++generation;
-  sessionStorage.removeItem("bs-session");
+  setSession(null);
   if (token && typeof token !== "string")
     trustedDevice.forget().catch(() => {});
   token = null;
   rows = [];
+  loaded = false;
   $("#entry").hidden = false;
+  $("#login").hidden = false;
+  $("#checking").hidden = true;
   $("#app").hidden = true;
   for (const id of ["list", "recent", "metrics", "albums", "error"])
     $("#" + id).replaceChildren();
@@ -37,25 +55,49 @@ function reset() {
   $("#albums").replaceChildren();
   $("#preview").close();
 }
-async function api(action, fields = {}) {
+async function api(action, fields = {}, retry = true) {
   const current = token;
   const body = JSON.stringify({ action, ...fields });
-  const signature = current ? await trustedDevice.sign(current, body) : null;
-  const r = await fetch(endpoint, {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    headers: {
-      "Content-Type": "application/json",
-      ...(current ? { "X-Session": signature } : {}),
-    },
-    body,
-    signal: AbortSignal.timeout(25000),
-  });
+  const signature = current
+    ? await trustedDevice.sign(current, body, clockOffset)
+    : null;
+  const control = new AbortController();
+  const timer = setTimeout(
+    () => control.abort(),
+    ["login", "session", "inbox"].includes(action) ? 7500 : 25000,
+  );
+  let r;
+  try {
+    r = await fetch(endpoint, {
+      method: "POST",
+      credentials: "omit",
+      redirect: "error",
+      headers: {
+        "Content-Type": "application/json",
+        ...(current ? { "X-Session": signature } : {}),
+      },
+      body,
+      signal: control.signal,
+    });
+  } catch (e) {
+    if (retry && current === token && ["session", "inbox"].includes(action))
+      return api(action, fields, false);
+    throw Error("Нет ответа от сервера. Проверьте интернет и повторите.");
+  } finally {
+    clearTimeout(timer);
+  }
   if (r.status === 409)
     throw Error("Раздел изменился. Обновите страницу и повторите.");
   if (r.status === 401) {
-    if (current === token) reset();
+    if (current !== token) throw Error("Сессия изменена.");
+    if (current?.device && retry) {
+      const answer = await r.json().catch(() => ({}));
+      if (answer.serverTime) {
+        clockOffset = answer.serverTime - Math.floor(Date.now() / 1000);
+        return api(action, fields, false);
+      }
+    }
+    if (current) reset();
     throw Error(
       current ? "Сессия истекла. Войдите снова." : "Проверьте логин и пароль.",
     );
@@ -64,6 +106,13 @@ async function api(action, fields = {}) {
     throw Error("Много попыток. Попробуйте через 10 минут.");
   if (r.status === 503 && action === "report")
     throw Error("Для Метрики нужен токен чтения на сервере.");
+  if (
+    r.status >= 500 &&
+    retry &&
+    current === token &&
+    ["session", "inbox"].includes(action)
+  )
+    return api(action, fields, false);
   if (!r.ok) throw Error("Сервис недоступен. Повторите позже.");
   const result = await r.json();
   if (current !== token && action !== "logout") throw Error("Сессия изменена.");
@@ -79,25 +128,30 @@ $("#login").onsubmit = async (e) => {
   const form = e.currentTarget;
   $("form small").textContent = "";
   $("#login button").disabled = true;
+  $("#login button").textContent = "Входим…";
+  $("#retryLogin").hidden = true;
   try {
-    const remember = $("#remember").checked;
-    const data = await api("login", {
+    const remember = $("#remember").checked && !!window.crypto?.subtle;
+    form.elements.login.value = form.elements.login.value.trim();
+    const credentials = {
       ...Object.fromEntries(new FormData(form)),
       remember,
-    });
+    };
+    let data = await api("login", credentials);
+    if (data.serverTime)
+      clockOffset = data.serverTime - Math.floor(Date.now() / 1000);
     if (data.device) {
       try {
         token = await trustedDevice.remember(data);
+        setSession(null);
       } catch {
-        throw Error(
-          "Не удалось запомнить вход. Снимите отметку и войдите снова.",
-        );
+        data = await api("login", { ...credentials, remember: false });
       }
-      sessionStorage.removeItem("bs-session");
-    } else {
+    }
+    if (!token) {
       if (!data.token) throw Error("Не удалось войти.");
       token = data.token;
-      sessionStorage.setItem("bs-session", token);
+      setSession(token);
     }
     form.reset();
     show(startPage());
@@ -105,6 +159,7 @@ $("#login").onsubmit = async (e) => {
     error(e);
   } finally {
     $("#login button").disabled = false;
+    $("#login button").textContent = "Войти →";
   }
 };
 $("#exit").onclick = async () => {
@@ -182,9 +237,16 @@ function render() {
     items = [...map.values()];
   } else if ($("#status").value)
     items = items.filter((r) => r.status === $("#status").value);
+  if (!loaded) {
+    $("#list").replaceChildren();
+    $("#recent").replaceChildren();
+    return;
+  }
   $("#list").innerHTML =
     items.map((r) => card(r, contacts)).join("") ||
-    '<p class="card">Нет подходящих записей</p>';
+    (rows.length
+      ? '<p class="card">Нет подходящих записей</p>'
+      : '<p class="card">Заявок с сайта пока нет. Здесь появятся контакты и комментарии из формы записи.</p>');
   $("#recent").innerHTML =
     rows
       .slice(0, 3)
@@ -326,7 +388,8 @@ async function report(days) {
     return api("report", { days });
   }
 }
-async function load() {
+async function load(initialRows) {
+  $("#loadInfo").textContent = "";
   const n = ++generation;
   $("#error").textContent = "";
   if (page === "settings") return;
@@ -350,23 +413,37 @@ async function load() {
       });
   }
   try {
-    const data = await api("inbox");
+    if (!loaded) $("#loadInfo").textContent = "Загружаем заявки…";
+    const data = Array.isArray(initialRows)
+      ? { rows: initialRows }
+      : await api("inbox");
     if (n === generation) {
+      loaded = true;
+      $("#loadInfo").textContent = "";
       rows = data.rows;
       render();
     }
   } catch (e) {
-    if (n === generation) error(e);
+    if (n === generation) {
+      $("#loadInfo").textContent = "Не удалось загрузить заявки. Нажмите ↻.";
+      error(e);
+    }
   }
 }
-function show(next) {
+function show(next, initialRows) {
   page = next;
   $("#deviceInfo").textContent = token?.expires
     ? "Вход сохранён до " +
       new Date(token.expires * 1000).toLocaleDateString("ru-RU")
     : "Временный вход. Для сохранения выйдите и отметьте «Запомнить на 30 дней» при входе.";
   $("#entry").hidden = true;
-  frame.loading = "eager";
+  if (next === "sections" && !frame.hasAttribute("src")) {
+    frame.loading = "eager";
+    frame.src = frame.dataset.src;
+  }
+  if (token?.temporary)
+    $("#deviceInfo").textContent =
+      "Временный вход. На устройстве не удалось сохранить ключ.";
   $("#app").hidden = false;
   for (const button of document.querySelectorAll("nav button")) {
     const active = button.dataset.page === page;
@@ -381,7 +458,10 @@ function show(next) {
   $("#status").hidden = page === "contacts";
   $("#search").value = $("#status").value = "";
   render();
-  load();
+  load(initialRows);
+  if (token?.temporary)
+    $("#error").textContent =
+      "Вход выполнен только на этот раз. Хранилище устройства недоступно.";
   window.scrollTo(0, 0);
 }
 for (const button of document.querySelectorAll("nav button"))
@@ -437,15 +517,15 @@ async function jpeg(file) {
   return image;
 }
 const categories = { makeup: "Макияж", hair: "Причёски", look: "Образы" };
-const startPage = () => $("#startPage").value || "stats";
+const startPage = () =>
+  location.hash === "#inbox" ? "inbox" : $("#startPage").value || "stats";
 for (const b of document.querySelectorAll("nav button"))
   $("#startPage").add(new Option(b.textContent.trim(), b.dataset.page));
-$("#startPage").value = localStorage.getItem("bs-page") || "stats";
-$("#period").value = $("#defaultPeriod").value =
-  localStorage.getItem("bs-days") || "7";
+$("#startPage").value = readSetting("bs-page") || "stats";
+$("#period").value = $("#defaultPeriod").value = readSetting("bs-days") || "7";
 $("#preferences").onsubmit = (e) => {
   e.preventDefault();
-  localStorage.setItem("bs-page", startPage());
+  localStorage.setItem("bs-page", $("#startPage").value);
   localStorage.setItem("bs-days", $("#defaultPeriod").value);
   $("#period").value = $("#defaultPeriod").value;
   $("#preferences small").textContent = "Настройки сохранены";
@@ -571,8 +651,25 @@ $("#width").onclick = () => {
     ? "Телефон"
     : "Компьютер";
 };
+let previewRequest = 0;
 function preview(data, key) {
+  const request = ++previewRequest;
   const doc = frame.contentDocument;
+  if (!doc?.querySelector(".hero") && doc?.URL === "about:blank") {
+    frame.addEventListener(
+      "load",
+      () => {
+        if (
+          request === previewRequest &&
+          page === "sections" &&
+          token &&
+          frame.contentDocument?.querySelector(".hero")
+        )
+          preview(data, key);
+      },
+      { once: true },
+    );
+  }
   if (!doc?.querySelector(".hero"))
     return error(Error("Сайт ещё загружается. Попробуйте снова."));
   for (const [, selector, photo] of Object.values(bsSections)) {
@@ -731,25 +828,36 @@ async function loadContent(n) {
   }
 }
 async function resume() {
-  $("#remember").checked =
-    window.navigator.standalone === true ||
-    matchMedia("(display-mode: standalone)").matches;
-  $("#login button").disabled = true;
+  $("#checking").hidden = false;
+  $("#login").hidden = true;
+  $("#retryLogin").hidden = true;
+  $("#login small").textContent = "";
   try {
-    token = token || (await trustedDevice.read().catch(() => null));
+    const saved = await trustedDevice.read().catch(() => null);
+    token = saved || token;
     if (!token) return;
-    $("#login small").textContent = "Проверяем вход…";
-    await api("session");
-    $("#login small").textContent = "";
-    show(startPage());
+    const dest = startPage();
+    let first;
+    if (["stats", "inbox", "contacts"].includes(dest))
+      first = (await api("inbox")).rows;
+    else await api("session");
+    show(dest, first);
   } catch (e) {
+    $("#retryLogin").hidden = !token;
     token = null;
-    $("#login small").textContent =
-      e.message + " При проблемах с сетью обновите страницу.";
+    $("#login small").textContent = e.message;
   } finally {
-    $("#login button").disabled = false;
+    $("#checking").hidden = true;
+    $("#login").hidden = false;
   }
 }
+$("#retryLogin").onclick = () => {
+  token = readSetting("bs-session", true);
+  resume();
+};
+window.addEventListener("hashchange", () => {
+  if (token && location.hash === "#inbox") show("inbox");
+});
 resume();
 
 function mergePhotos(base, items) {

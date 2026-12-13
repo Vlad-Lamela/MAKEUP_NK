@@ -133,3 +133,13 @@ class TestAdmin(unittest.TestCase):
         self.call(action='logout')
         sign('session')
         self.call(401,action='session')
+
+    def test_only_wrong_passwords_count(self):
+        path = admin.limit_path('login', {})
+        self.db.put(path, 5)
+        self.login()
+        self.assertIsNone(self.db.get(path))
+        self.call(401, action='login',login='test',password='wrong')
+        self.assertEqual(self.db.get(path),1)
+        self.db.put(path, 6)
+        self.call(429,action='login',login='test',password='test')

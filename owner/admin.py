@@ -22,6 +22,7 @@ env = os.environ
 def response(status=200, **data):
     return {'statusCode': status, 'headers': {
         'Access-Control-Allow-Origin': SITE,
+        'Access-Control-Max-Age': '600',
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, X-Session',
         'Cache-Control': 'no-store', 'Content-Type': 'application/json',
@@ -68,9 +69,13 @@ class Store:
             query['continuation-token'] = token
 
 
-def limit(db, action, event, count):
+def limit_path(action, event):
     ip = event.get('requestContext',{}).get('identity',{}).get('sourceIp') or 'shared'
-    path = 'temp/' + action + digest(ip) + '/' + str(int(time.time()) // 600)
+    return 'temp/' + action + digest(ip) + '/' + str(int(time.time()) // 600)
+
+
+def limit(db, action, event, count):
+    path = limit_path(action, event)
     hits = db.get(path) or 0
     if hits >= count:
         return False
@@ -216,18 +221,23 @@ def authenticate(db, token, body):
 
 
 def login(db, event, b):
-    if not limit(db, 'login', event, 6):
+    path = limit_path('login', event)
+    failures = db.get(path) or 0
+    if failures >= 6:
         return response(429)
     salt, expected = env['OWNER_HASH'].split(':')
     actual = hashlib.pbkdf2_hmac('sha256', str(b.get('password','')).encode(),
                                  bytes.fromhex(salt), 600000).hex()
     if not hmac.compare_digest(actual, expected) or b.get('login') != env['OWNER_LOGIN']:
+        db.put(path, failures + 1)
         return response(401)
+    if failures:
+        db.delete(path)
     token = secrets.token_hex(32)
     if b.get('remember') is True:
         expires = int(time.time()) + 30*DAY
         db.put('devices/' + digest(token), expires)
-        return response(device=token, secret=device_secret(token).hex(), expires=expires)
+        return response(device=token, secret=device_secret(token).hex(), expires=expires, serverTime=int(time.time()))
     db.put('temp/session/' + digest(token), [int(time.time()) + 43200, digest(expected)])
     return response(token=token)
 
@@ -367,7 +377,7 @@ def route(event, context):
     token = headers.get('x-session','')
     key = authenticate(db, token, body)
     if not key:
-        return response(401)
+        return response(401, serverTime=int(time.time()))
     if action == 'session':
         return response()
     if action == 'section':

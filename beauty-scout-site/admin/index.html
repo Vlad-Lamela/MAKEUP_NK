@@ -19,16 +19,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Beauty Scout" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <script defer src="device.js?v=iphone1"></script>
+    <script defer src="device.js?v=signin2"></script>
+    <link
+      rel="preconnect"
+      href="https://functions.yandexcloud.net"
+      crossorigin
+    />
     <title>Кабинет Алисы · Beauty Scout</title>
-    <link rel="stylesheet" href="admin.css?v=iphone1" />
+    <link rel="stylesheet" href="admin.css?v=signin2" />
     <script defer src="../booking-config.js?v=booking-20261213"></script>
     <script defer src="../sections.js?v=2"></script>
-    <script defer src="admin.js?v=iphone1"></script>
+    <script defer src="admin.js?v=signin2"></script>
   </head>
   <body>
     <div id="entry">
-      <form id="login" class="card" method="post">
+      <div class="card" id="checking" role="status">Открываем кабинет…</div>
+      <form hidden id="login" class="card" method="post">
         <div class="brand">
           <img src="../assets/brand-monogram.png" alt="" />Beauty Scout
         </div>
@@ -49,9 +55,13 @@
             required
         /></label>
         <label
-          ><input id="remember" type="checkbox" />Запомнить на 30 дней</label
+          ><input id="remember" type="checkbox" checked />Запомнить на 30
+          дней</label
         >
-        <button class="primary">Войти →</button><small role="alert"></small>
+        <button class="primary">Войти →</button>
+        <button id="retryLogin" hidden type="button">
+          Повторить сохранённый вход</button
+        ><small role="alert"></small>
       </form>
     </div>
     <div id="app" hidden>
@@ -103,6 +113,7 @@
           <h1></h1>
           <button id="refresh" aria-label="Обновить">↻</button>
         </header>
+        <p id="loadInfo" role="status"></p>
         <p id="error" role="alert"></p>
         <section id="settings" hidden>
           <div class="card">
@@ -155,12 +166,13 @@
           <iframe
             title="Предпросмотр сайта"
             sandbox="allow-same-origin"
-            src="/"
-            loading="lazy"
+            data-src="/"
+            loading="eager"
           ></iframe>
         </dialog>
         <section id="stats">
           <div class="quick">
+            <button class="primary" data-open="inbox">Заявки с сайта →</button>
             <button data-open="sections">Макет сайта ↗</button
             ><button data-open="gallery">Фотографии ↗</button
             ><button data-open="settings">Настройки ↗</button>
