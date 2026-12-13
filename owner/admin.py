@@ -143,13 +143,46 @@ def report(days):
         req = urllib.request.Request('https://api-metrika.yandex.net/stat/v1/data?' +
                                      urllib.parse.urlencode(params),
                                      headers={'Authorization': 'OAuth ' + env['METRIKA_TOKEN']})
-        with urllib.request.urlopen(req, timeout=8) as res:
-            data = json.load(res)
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=5) as res:
+                    if res.status == 200:
+                        data = json.load(res)
+                        break
+                    if res.status != 202:
+                        raise ValueError('report')
+            except urllib.error.HTTPError as error:
+                if error.code < 500 or attempt == 2:
+                    raise
+            except OSError:
+                if attempt == 2:
+                    raise
+            time.sleep(attempt+1)
+        else:
+            raise TimeoutError('report')
         return {'totals': data['totals'], 'series': {
             r['dimensions'][0]['name']: r['metrics'][0] for r in data['data']}}
     with futures.ThreadPoolExecutor(2) as pool:
         total, qr = pool.map(fetch, [False, True])
     return response(total=total, qr=qr)
+
+
+def cached_report(db, days):
+    key = 'temp/stats/' + str(days)
+    cached = db.get(key)
+    now = int(time.time())
+    if cached and now - cached['updated'] < 300:
+        return response(**cached)
+    try:
+        data = json.loads(report(days)['body'])
+    except Exception:
+        if cached and now - cached['updated'] <= DAY:
+            return response(**cached, stale=True)
+        raise
+    data.pop('ok')
+    data['updated'] = now
+    db.put(key, data)
+    return response(**data)
 
 
 def login(db, event, b):
@@ -268,7 +301,7 @@ def route(event, context):
     if action == 'report' and b.get('days') in (1,7,30):
         if not env.get('METRIKA_TOKEN'):
             return response(503, reason='token')
-        return report(int(b['days']))
+        return cached_report(db, int(b['days']))
     rid = b.get('id')
     if not isinstance(rid, str) or not re.fullmatch('[a-f0-9]{64}', rid):
         return response(400)

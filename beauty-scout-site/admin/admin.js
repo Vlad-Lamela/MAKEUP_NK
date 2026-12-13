@@ -212,7 +212,16 @@ $("main").onchange = (e) => {
   if (e.target.closest("article")) mutate(e.target, "status");
 };
 $("#search").oninput = $("#status").onchange = render;
-function draw({ total, qr }) {
+function draw({ total, qr, updated, stale }) {
+  const stamp = updated
+    ? new Date(updated * 1000).toLocaleString("ru-RU", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Europe/Moscow",
+      })
+    : "";
   const entries = Object.entries(total.series).sort(([a], [b]) =>
     a.localeCompare(b),
   );
@@ -259,7 +268,15 @@ function draw({ total, qr }) {
     escapeHTML(entries[0]?.[0] || "Нет данных") +
     "</small><small>" +
     escapeHTML(entries.at(-1)?.[0] || "") +
-    "</small></div></figure><small>QR · переходы из ролика по метке qr_efir_10s. Метрика учитывает посетителей, согласившихся на аналитику.</small>";
+    "</small></div></figure><small>QR · переходы из ролика по метке qr_efir_10s. Метрика учитывает посетителей, согласившихся на аналитику.</small>" +
+    (stamp
+      ? "<p><small>" +
+        (stale
+          ? "Метрика временно недоступна. Последние данные за "
+          : "Обновлено ") +
+        stamp +
+        " МСК</small></p>"
+      : "");
 }
 async function report(days) {
   try {

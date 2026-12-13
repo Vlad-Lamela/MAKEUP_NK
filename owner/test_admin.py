@@ -81,8 +81,17 @@ class TestAdmin(unittest.TestCase):
 
     def test_qr(self):
         with patch.object(admin.urllib.request, 'urlopen') as fetch:
+            fetch.return_value.__enter__.return_value.status = 200
             fetch.return_value.__enter__.return_value.read.return_value = b'{"totals":[1,1],"data":[]}'
             with patch.dict(admin.env,METRIKA_TOKEN='mock'):
                 self.login()
                 self.call(action='report',days=7)
             self.assertEqual(sum('qr_efir_10s' in c.args[0].full_url for c in fetch.call_args_list),1)
+
+    def test_last_successful_report(self):
+        with patch.object(admin, 'report',return_value=admin.response(total={}, qr={})):
+            admin.cached_report(self.db, 7)
+        with patch.object(admin,'report',side_effect=TimeoutError()):
+            self.db.objects['temp/stats/7']['updated'] -= 360
+            report = admin.cached_report(self.db,7)
+            self.assertTrue(json.loads(report['body'])['stale'])
