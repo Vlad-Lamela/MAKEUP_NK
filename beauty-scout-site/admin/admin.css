@@ -339,3 +339,139 @@ article a {
     font-size: 11px;
   }
 }
+aside {
+  overflow: auto;
+}
+.quick,
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.quick button {
+  font-size: 13px;
+  padding: 8px;
+}
+.tabs button {
+  flex: 1;
+}
+details {
+  margin: 12px 0;
+  background: white;
+  border-radius: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+summary {
+  cursor: pointer;
+  line-height: 44px;
+  font-weight: 650;
+  color: var(--accent);
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
+  gap: 10px;
+}
+.tile,
+.editor,
+#preferences,
+#settings .card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.tile img,
+.cover,
+.editor img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.cover {
+  width: 58px;
+}
+.block h2 {
+  flex: 1;
+  font-size: 17px;
+}
+.block p {
+  margin: 12px 0;
+  white-space: pre-line;
+}
+details .cover,
+.editor img {
+  width: 130px;
+  display: block;
+  margin: auto;
+}
+.tile {
+  grid-template-rows: auto 1fr auto;
+  overflow-wrap: anywhere;
+}
+textarea {
+  width: 100%;
+  min-height: 110px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  font: inherit;
+  font-size: 16px;
+}
+dialog {
+  border: none;
+  border-radius: 22px;
+  width: min(420px, 95vw);
+  max-height: 90svh;
+  padding: 16px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #24173d88;
+}
+#preview {
+  width: 95vw;
+}
+iframe {
+  margin: auto;
+  display: block;
+  width: min(390px, 100%);
+  height: 72svh;
+  border: 0;
+}
+iframe.wide {
+  width: 1200px;
+}
+.editor .row {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  nav {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  nav button {
+    font-size: clamp(9px, 2.55vw, 12px);
+  }
+  aside {
+    overflow: visible;
+  }
+  .quick button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .block {
+    padding: 10px;
+  }
+  .block .toggle {
+    padding: 5px;
+    font-size: 13px;
+  }
+  .block details {
+    padding: 7px;
+  }
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

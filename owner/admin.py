@@ -222,7 +222,21 @@ def remove(db, rid):
 def gallery(db, b):
     items = db.get('gallery') or []
     rid = b.get('id')
-    if b['action'] == 'upload':
+    if b['action'] == 'editPhoto':
+        tags = b.get('tags')
+        title = b.get('title')
+        if (not isinstance(rid,str) or not re.fullmatch('[a-f0-9]{32}|[0-9]{1,3}',rid)
+                or not isinstance(tags,list) or not all(t in ('makeup','hair','look') for t in tags)
+                or not isinstance(title,str) or not 0 < len(title.strip()) <= 100):
+            return response(400)
+        item = next((i for i in items if i['id'] == rid), None)
+        if item is None:
+            if len(rid) == 32:
+                return response(404)
+            item = dict(id=rid)
+            items.append(item)
+        item.update(tags=tags,title=title.strip(),hidden=not tags)
+    elif b['action'] == 'upload':
         tags = b.get('tags')
         if not isinstance(tags, list) or not tags or not set(tags) <= {'makeup','hair','look'}:
             return response(400)
@@ -243,6 +257,38 @@ def gallery(db, b):
     if b['action'] == 'hide' and len(rid) == 32:
         db.delete('photo/' + rid)
     return response(items=items)
+
+
+def update_section(db, b):
+    name = b.get('name')
+    if name not in ('hero','makeup','hair','course','about','contacts'):
+        return response(400)
+    sections = db.get('sections') or {}
+    old = sections.get(name, {})
+    if old.get('version') != b.get('version'):
+        return response(409)
+    if b.get('reset') is True:
+        sections.pop(name, None)
+    else:
+        text = b.get('text')
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= 500:
+            return response(400)
+        item = dict(text=text.strip(), version=secrets.token_hex(12))
+        if b.get('image'):
+            if name == 'contacts':
+                return response(400)
+            data = base64.b64decode(b['image'], validate=True)
+            if len(data) > 1800000 or not data.startswith(bytes.fromhex('ffd8ff')):
+                return response(400)
+            item['photo'] = secrets.token_hex(16)
+            db.call('photo/' + item['photo'], 'PUT', data)
+        elif old.get('photo') and not b.get('defaultPhoto'):
+            item['photo'] = old['photo']
+        sections[name] = item
+    db.put('sections', sections)
+    if old.get('photo') and old['photo'] != sections.get(name, {}).get('photo'):
+        db.delete('photo/' + old['photo'])
+    return response(sections=sections)
 
 
 def route(event, context):
@@ -281,7 +327,7 @@ def route(event, context):
             return response(503)
         return booking(db, event, b)
     if action == 'gallery':
-        return response(items=db.get('gallery') or [])
+        return response(items=db.get('gallery') or [], sections=db.get('sections') or {})
     if action == 'login':
         return login(db, event, b)
     token = headers.get('x-session','')
@@ -291,10 +337,12 @@ def route(event, context):
     session = db.get(key)
     if not session or session[0] <= time.time() or session[1] != digest(env['OWNER_HASH'].split(':')[1]):
         return response(401)
+    if action == 'section':
+        return update_section(db, b)
     if action == 'logout':
         db.delete(key)
         return response()
-    if action in ('upload','hide','restore'):
+    if action in ('upload','hide','restore','editPhoto'):
         return gallery(db,b)
     if action == 'inbox':
         return inbox(db)

@@ -151,11 +151,17 @@ async function initGallery(){
     try{
       const res=await fetch(endpoint,{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'gallery'}),signal:AbortSignal.timeout(2500)});
-      const {items}=await res.json();
+      const {items,sections}=await res.json();
+      applySections(document,sections||{});
       const container=document.querySelector('.slide-photos');
       for(const item of items.slice().reverse()){
         if(item.hidden){
           for(const el of container.querySelectorAll('[data-look]'))if(el.dataset.look===item.id)el.remove();
+          continue;
+        }
+        if(item.id.length < 4){
+          const existing=Array.from(container.querySelectorAll('[data-look]')).find(el=>el.dataset.look===item.id);
+          if(existing){existing.dataset.categories=item.tags.join(' ');existing.querySelector('img').alt=item.title}
           continue;
         }
         const slide=document.createElement('button'),img=new Image();

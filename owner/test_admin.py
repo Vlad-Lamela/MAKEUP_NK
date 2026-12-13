@@ -95,3 +95,22 @@ class TestAdmin(unittest.TestCase):
             self.db.objects['temp/stats/7']['updated'] -= 360
             report = admin.cached_report(self.db,7)
             self.assertTrue(json.loads(report['body'])['stale'])
+
+    def test_sections(self):
+        self.call(401,action='section',name='hero',text='draft')
+        self.login()
+        self.call(400,action='section',name='unknown',text='draft')
+        self.call(action='section',name='hero',text='Beauty')
+        hero = self.call(action='gallery')['sections']['hero']
+        self.assertEqual(hero['text'],'Beauty')
+        self.call(409,action='section',name='hero',text='conflict')
+        self.call(action='section',name='hero',version=hero['version'],reset=True)
+        self.assertEqual(self.call(action='gallery')['sections'],{})
+
+    def test_move_photo(self):
+        self.login()
+        self.call(action='editPhoto',id='4',tags=['hair'],title='Curls')
+        item, = self.call(action='gallery')['items']
+        self.assertEqual(item['tags'],['hair'])
+        self.call(action='editPhoto',id='4',tags=[],title='Curls')
+        self.assertTrue(self.call(action='gallery')['items'][0]['hidden'])
